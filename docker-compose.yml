@@ -89,6 +89,9 @@ services:
       OMMR4ALL_DATASET_MEMORY_BUDGET_MB: ${OMMR4ALL_DATASET_MEMORY_BUDGET_MB:-}
       OMMR4ALL_DATASET_CACHE_DIR: ${OMMR4ALL_DATASET_CACHE_DIR:-}
       OMMR4ALL_LLM_MAX_PIXELS: ${OMMR4ALL_LLM_MAX_PIXELS:-}
+      # autocast dtype of the end-to-end network; empty = bf16 only where the hardware
+      # has it (sm_80+), fp16 below (see .env.example)
+      OMMR4ALL_AMP_DTYPE: ${OMMR4ALL_AMP_DTYPE:-}
       # how the local vision model is loaded; empty = let transformers decide
       OMMR4ALL_LLM_LOCAL_DTYPE: ${OMMR4ALL_LLM_LOCAL_DTYPE:-}
       OMMR4ALL_LLM_LOCAL_DEVICE_MAP: ${OMMR4ALL_LLM_LOCAL_DEVICE_MAP:-}
