@@ -242,6 +242,13 @@ echo 'export OMMR4ALL_DATASET_CACHE_DIR=/var/tmp/ommr4all-datasets' | sudo tee -
 sudo systemctl restart apache2
 ```
 
+"RAM free" is the smaller of what the machine reports and what the process'
+memory cgroup still allows, so in a container (Docker `--memory`, a Kubernetes
+memory limit) the budget follows the *container* limit instead of the host's free
+memory — without that the default budget could exceed the limit and the kernel
+would kill the training instead of letting it spill. Without a limit nothing
+changes.
+
 As with `REDIS_URL`, `settings.py` and the trainers read `os.environ` at import
 time, so this has to be the *process* environment (`/etc/apache2/envvars` plus a
 **restart**, not `SetEnv`). Point `OMMR4ALL_DATASET_CACHE_DIR` at a filesystem
