@@ -60,6 +60,7 @@ re-run `./start.sh` to apply. The most relevant ones:
 | `STORAGE` | `./storage` | **Host** directory holding all book/page data |
 | `DB_DIR` | *(= `STORAGE`)* | Host directory for the SQLite database — set it only if you want the database somewhere other than the storage directory |
 | `DB_NAME` | `db.sqlite3` | Filename of the database in that directory |
+| `DEFAULT_MODELS_DIR` | `ommr4all-default-models` | Volume (or host path) holding the default models per notation style — see below |
 | `DJANGO_SUPERUSER_USERNAME` / `_EMAIL` / `_PASSWORD` | *(empty)* | Auto-create the first admin user on first start |
 | `DJANGO_SECRET_KEY` | *(the key baked into the image)* | Set it to keep sessions and login tokens valid across image rebuilds (see below) |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY`, … | *(empty)* | Optional LLM providers for the `text_llm` step |
@@ -74,6 +75,23 @@ by batch, so a dataset larger than the RAM no longer ends the run with a
 Both directories are bind-mounted into the container, so data and database
 survive rebuilds. By default the database is `<STORAGE>/db.sqlite3`, i.e. data
 and database stay together and can be moved as one directory.
+
+The **default models** per notation style — what the admin page "default models"
+configures — ship inside the image, but the application writes there: setting a
+default copies a model into that directory, and every prediction records its use
+next to the model it loaded. They are therefore kept on their own volume
+(`DEFAULT_MODELS_DIR`): on start the shipped models are copied into it, only the
+ones that are missing, so a default you configured is never overwritten and
+survives a rebuild. The first start copies ~281 MB. The copy is done by
+`manage.py seed_default_models`, which can also be run by hand:
+
+```shell
+docker compose exec web /opt/ommr4all/ommr4all-deploy-venv/bin/python \
+  /opt/ommr4all/ommr4all-deploy/modules/ommr4all-server/manage.py seed_default_models --dry-run
+```
+
+The rest of `internal_storage` (dictionaries, hyphenation, virtual keyboards, the
+monodi renderer) is only ever read and stays inside the image.
 
 The Django **secret key** is generated during the image build and written into
 `settings.py`. It also signs the login tokens, so every rebuild logs all users

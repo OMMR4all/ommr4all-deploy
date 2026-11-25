@@ -3,14 +3,20 @@
 # works even without a .env; `./start.sh` creates one from .env.example for you.
 #
 # Container-side paths (do not change): the host directories are chosen in .env
-#   STORAGE  ->  /opt/ommr4all/storage    book/page data
-#   DB_DIR   ->  /opt/ommr4all/db         SQLite database (defaults to STORAGE)
+#   STORAGE            ->  /opt/ommr4all/storage         book/page data
+#   DB_DIR             ->  /opt/ommr4all/db              SQLite database (defaults to STORAGE)
+#   DEFAULT_MODELS_DIR ->  /opt/ommr4all/default_models  default models per notation style
 
 # Shared by the web (WSGI) and ws (ASGI) services — both are the same Django app
 # and must agree on storage/database location and channel layer.
 x-ommr4all-env: &ommr4all-env
   OMMR4ALL_STORAGE_ROOT: /opt/ommr4all/storage
   OMMR4ALL_DB_PATH: /opt/ommr4all/db/${DB_NAME:-db.sqlite3}
+  # Default models on the volume mounted below instead of inside the image. The web
+  # entrypoint copies the shipped models there on start (only the missing ones).
+  # Set it to empty in .env to keep them in the image, i.e. the old behaviour (note the
+  # single dash: an explicitly empty value is passed through).
+  OMMR4ALL_DEFAULT_MODELS_ROOT: ${OMMR4ALL_DEFAULT_MODELS_ROOT-/opt/ommr4all/default_models}
   # channel layer shared between the services so HTTP-triggered events reach websockets.
   # Overridable from .env only to point at an external Redis; both services must agree.
   REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
@@ -28,6 +34,10 @@ x-ommr4all-volumes: &ommr4all-volumes
   # When DB_DIR is unset this is the same host directory as the storage mount,
   # i.e. the database lives at <STORAGE>/db.sqlite3 (the historical location).
   - ${DB_DIR:-${STORAGE:-./storage}}:/opt/ommr4all/db
+  # The default models per notation style. They ship inside the image, but the admin UI
+  # writes there, so without this volume a configured default is gone after a rebuild.
+  # A plain name is a docker volume; an absolute or ./ path is a host directory.
+  - ${DEFAULT_MODELS_DIR:-ommr4all-default-models}:/opt/ommr4all/default_models
 
 services:
   web:
@@ -124,3 +134,8 @@ services:
       - test
     entrypoint: []
     command: bash -c "cd /opt/ommr4all/ommr4all-deploy-src && python3 ommr4all-deploy/test.py"
+
+volumes:
+  # Default models per notation style, seeded from the image on first start (see
+  # x-ommr4all-volumes). Only used when DEFAULT_MODELS_DIR is left at its default.
+  ommr4all-default-models:

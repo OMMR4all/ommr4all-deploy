@@ -91,7 +91,10 @@ STORAGE=$(env_get STORAGE);   STORAGE=${STORAGE:-./storage}
 DB_NAME=$(env_get DB_NAME);   DB_NAME=${DB_NAME:-db.sqlite3}
 # Database directory defaults to the storage directory, i.e. <STORAGE>/db.sqlite3
 DB_DIR=$(env_get DB_DIR);     DB_DIR=${DB_DIR:-$STORAGE}
-export PORT STORAGE DB_DIR DB_NAME
+# Default models per notation style: a docker volume by name, or a host path
+DEFAULT_MODELS_DIR=$(env_get DEFAULT_MODELS_DIR)
+DEFAULT_MODELS_DIR=${DEFAULT_MODELS_DIR:-ommr4all-default-models}
+export PORT STORAGE DB_DIR DB_NAME DEFAULT_MODELS_DIR
 
 if [[ "$STOP" == 1 ]]; then
     echo "==> Stopping OMMR4all..."
@@ -102,6 +105,10 @@ fi
 # Create the host directories up front. Without this Docker would create them as
 # root-owned, and a typo'd path would silently become a new empty data directory.
 mkdir -p "$STORAGE" "$DB_DIR"
+# only when it is a host path; a plain name is a docker-managed volume
+case "$DEFAULT_MODELS_DIR" in
+    /*|./*|../*) mkdir -p "$DEFAULT_MODELS_DIR" ;;
+esac
 
 if [[ "$GPU" == 1 ]]; then
     # docker-compose.gpu.yml adds the NVIDIA device reservation to the web service
@@ -112,6 +119,7 @@ echo "==> Configuration (from .env)"
 echo "    Port:     ${PORT}"
 echo "    Storage:  $(cd "$STORAGE" && pwd)"
 echo "    Database: $(cd "$DB_DIR" && pwd)/${DB_NAME}"
+echo "    Models:   ${DEFAULT_MODELS_DIR}"
 
 if [[ "$NO_CACHE" == 1 ]]; then
     echo "==> Building (no cache)..."

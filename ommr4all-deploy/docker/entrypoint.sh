@@ -2,9 +2,10 @@
 # Container entrypoint.
 # 1. Ensures the storage directory exists.
 # 2. Backs up the SQLite database, then runs Django migrations.
-# 3. Makes the database/storage writable for the Apache (www-data) workers.
-# 4. Creates a superuser if DJANGO_SUPERUSER_* vars are set and none exists yet.
-# 5. Execs the CMD (apachectl -D FOREGROUND).
+# 3. Seeds the default models when they live on a volume (OMMR4ALL_DEFAULT_MODELS_ROOT).
+# 4. Makes the database/storage writable for the Apache (www-data) workers.
+# 5. Creates a superuser if DJANGO_SUPERUSER_* vars are set and none exists yet.
+# 6. Execs the CMD (apachectl -D FOREGROUND).
 
 set -euo pipefail
 
@@ -65,6 +66,23 @@ if ! "$PYTHON" "$MANAGE" migrate --noinput; then
     echo "!! The pre-migration backup is preserved at $DB.backup." >&2
     echo "!! Fix the migration issue and restart the container." >&2
     exit 1
+fi
+
+# Default models per notation style. Unset, they are used where they ship (inside the image)
+# and anything the admin sets there is lost on the next start. With OMMR4ALL_DEFAULT_MODELS_ROOT
+# pointing at a volume, the shipped models are copied there once -- only the ones missing, so a
+# default set through the admin UI is never overwritten.
+if [[ -n "${OMMR4ALL_DEFAULT_MODELS_ROOT:-}" ]]; then
+    echo "==> Default models: $OMMR4ALL_DEFAULT_MODELS_ROOT"
+    mkdir -p "$OMMR4ALL_DEFAULT_MODELS_ROOT"
+    if ! "$PYTHON" "$MANAGE" seed_default_models; then
+        echo "!! Could not provide the default models. Aborting startup." >&2
+        exit 1
+    fi
+    # same reason as for the storage tree below: the copies are made by root here, the
+    # predictions that write usage.json next to a model run as www-data
+    chmod -R o+rwX "$OMMR4ALL_DEFAULT_MODELS_ROOT" \
+        || echo "!! Could not fix the permissions of the default models" >&2
 fi
 
 chmod 666 "$DB"
