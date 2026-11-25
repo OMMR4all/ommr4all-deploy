@@ -25,6 +25,9 @@ x-ommr4all-env: &ommr4all-env
   # /admin/ login — are accepted when a TLS terminating proxy sits in front of the app
   OMMR4ALL_TRUST_PROXY_HEADERS: ${OMMR4ALL_TRUST_PROXY_HEADERS:-1}
   OMMR4ALL_CSRF_TRUSTED_ORIGINS: ${OMMR4ALL_CSRF_TRUSTED_ORIGINS:-}
+  # host names Django answers to; empty = the deploy default ["*"], which is what a
+  # reverse proxy in front of the container expects (see .env.example)
+  OMMR4ALL_ALLOWED_HOSTS: ${OMMR4ALL_ALLOWED_HOSTS:-}
   # Django secret key; empty = the key baked into the image at build time. Set it in .env
   # to keep sessions and JWTs valid across image rebuilds. Both services sign/verify the
   # same tokens, so it belongs here and not in a single service.

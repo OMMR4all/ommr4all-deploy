@@ -64,6 +64,7 @@ re-run `./start.sh` to apply. The most relevant ones:
 | `MODEL_CACHE_DIR` | `ommr4all-model-cache` | Volume (or host path) caching the pretrained weights downloaded on first use |
 | `DJANGO_SUPERUSER_USERNAME` / `_EMAIL` / `_PASSWORD` | *(empty)* | Auto-create the first admin user on first start |
 | `DJANGO_SECRET_KEY` | *(the key baked into the image)* | Set it to keep sessions and login tokens valid across image rebuilds (see below) |
+| `OMMR4ALL_ALLOWED_HOSTS` | *(any host)* | Comma separated host names the app answers to; only needed when the container is reachable without a proxy in front of it |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY`, … | *(empty)* | Optional LLM providers for the `text_llm` step |
 | `OMMR4ALL_DATASET_MEMORY_BUDGET_MB` | *(40 % of the free RAM)* | How much of a training dataset to keep in memory before writing it to disk |
 | `OMMR4ALL_DATASET_CACHE_DIR` | *(container temp dir)* | Where those samples are written; mount a volume here for datasets larger than the writable layer |
@@ -227,6 +228,10 @@ Same rule as `REDIS_URL` below: the *process* environment, i.e. `/etc/apache2/en
 a **restart**, not `SetEnv`. If daphne serves the websockets it needs the same value, so
 put it in the systemd unit of that service as well — the key signs the login tokens both
 processes verify.
+
+`OMMR4ALL_ALLOWED_HOSTS` works the same way. The deploy sets `ALLOWED_HOSTS` to `["*"]`,
+which is what a vhost in front of the app expects; set the variable to a comma separated
+list of host names if the app is reachable directly.
 
 ### Large training datasets
 

@@ -267,7 +267,10 @@ def main():
     with open('ommr4all/settings.py', 'r') as f:
         settings = f.read()
 
-    settings = settings.replace('ALLOWED_HOSTS = []', 'ALLOWED_HOSTS = ["*"]')
+    # Only the fallback of the line, as for the secret key below: settings.py reads
+    # OMMR4ALL_ALLOWED_HOSTS first, so a deployment can still restrict the host names.
+    settings = settings.replace("_csv_env('OMMR4ALL_ALLOWED_HOSTS') or []",
+                                "_csv_env('OMMR4ALL_ALLOWED_HOSTS') or [\"*\"]")
     settings = settings.replace('DEBUG = True', 'DEBUG = False')
     # settings.py reads the db path as os.environ.get('OMMR4ALL_DB_PATH', <default>);
     # this only rewrites the *default*, so a runtime OMMR4ALL_DB_PATH (Docker) still wins.
@@ -281,7 +284,7 @@ def main():
 
     # The string replacements above silently no-op if the upstream settings.py
     # formatting changes — fail the deploy instead of shipping dev settings.
-    for marker in ['ALLOWED_HOSTS = ["*"]',
+    for marker in ['_csv_env(\'OMMR4ALL_ALLOWED_HOSTS\') or ["*"]',
                    'DEBUG = False',
                    db_file,
                    "'{}'".format(storage_dir),
