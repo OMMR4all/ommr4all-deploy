@@ -62,14 +62,19 @@ def main():
     parser.add_argument('--skip-permission-fix', dest='skip_permission_fix', action='store_true',
                         help="Do not chown storage/database to --web-user (forwarded to "
                              "run_deploy.py).")
+    parser.add_argument('--skip-client-build', dest='skip_client_build', action='store_true',
+                        help="Do not build the Angular client; use the bundles already present "
+                             "in modules/ommr4all-client/dist. Used by the Dockerfile, which "
+                             "builds them in a separate stage so that Node.js stays out of the "
+                             "runtime image. Needs no Node.js on this machine.")
 
     args = parser.parse_args()
 
-    logger.info("Starting deploy (gpu=%s, gpu_legacy=%s, dbdir=%s)",
-                args.gpu, args.gpu_legacy, args.dbdir or '<default>')
+    logger.info("Starting deploy (gpu=%s, gpu_legacy=%s, dbdir=%s, skip_client_build=%s)",
+                args.gpu, args.gpu_legacy, args.dbdir or '<default>', args.skip_client_build)
 
     logger.debug("Running pre-flight toolchain checks")
-    preflight(check_node=True)
+    preflight(check_node=not args.skip_client_build)
     logger.debug("Pre-flight checks passed")
 
     os.chdir(this_dir)
@@ -99,6 +104,7 @@ def main():
                (['--gpu-legacy'] if args.gpu_legacy else []) +
                (['--skip-storage-backup'] if args.skip_storage_backup else []) +
                (['--skip-permission-fix'] if args.skip_permission_fix else []) +
+               (['--skip-client-build'] if args.skip_client_build else []) +
                (['--web-user', args.web_user] if args.web_user else []) +
                (['--dbdir', args.dbdir] if args.dbdir else []))
     logger.info("Deploy finished successfully")

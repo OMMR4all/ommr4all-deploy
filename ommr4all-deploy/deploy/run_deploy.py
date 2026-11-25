@@ -168,6 +168,11 @@ def main():
                         help="Do not chown storage/database to --web-user. Use when permissions "
                              "are managed externally (ACLs, a shared group, or a non-standard "
                              "Apache user).")
+    parser.add_argument("--skip-client-build", dest='skip_client_build', action='store_true',
+                        help="Do not run build_client.sh; expect the bundles in "
+                             "modules/ommr4all-client/dist already (the Dockerfile builds them "
+                             "in a stage of its own). They are still copied into the server's "
+                             "static directory.")
     args = parser.parse_args()
 
     db_file = os.path.join(args.dbdir, db_file_name)
@@ -181,15 +186,14 @@ def main():
 
     os.chdir(root_dir)
 
-    logger.info("Setting up client")
-    os.chdir('modules/ommr4all-client')
-    logger.debug("Patching imprint link in src/app/app.component.html")
-    check_call(['sed', '-i', '-e', 's#routerLink="/imprint"#href="https://www.uni-wuerzburg.de/en/sonstiges/imprint-privacy-policy/"#g', 'src/app/app.component.html'])
-    logger.info("Running 'npm install' for the Angular client")
-    check_call(['npm', 'install'])
-    for config in ['production', 'production-de']:
-        logger.info("Building Angular client (configuration=%s)", config)
-        check_call(['node_modules/.bin/ng', 'build', '--configuration', config])
+    if args.skip_client_build:
+        # the Dockerfile builds the bundles in a stage of its own and copies the dist
+        # directory in, so that Node.js and node_modules stay out of the runtime image
+        logger.info("Skipping the client build (--skip-client-build), using the existing bundles")
+    else:
+        logger.info("Building the Angular client (English + German)")
+        check_call(['bash', os.path.join(this_dir, 'build_client.sh'),
+                    os.path.join(root_dir, 'modules', 'ommr4all-client')])
 
     logger.info("Copying Angular build output to server static directory")
     os.chdir(root_dir)

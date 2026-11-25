@@ -1,4 +1,18 @@
-# Base Image
+# ── Stage 1: the Angular client ────────────────────────────────────────────────────────
+# Built here and copied into the runtime image as plain files, so that Node.js, npm and the
+# ~1 GB of node_modules never end up in what gets pushed and pulled. The build itself is the
+# same script the bare-metal deploy runs (ommr4all-deploy/deploy/build_client.sh).
+#
+# Not the -slim variant: that has neither git nor a compiler, which some npm postinstall
+# scripts want. This stage is discarded, so only the build host pays for its size.
+FROM node:22-bookworm AS client
+
+WORKDIR /build
+COPY modules/ommr4all-client /build/client
+COPY ommr4all-deploy/deploy/build_client.sh /build/build_client.sh
+RUN bash /build/build_client.sh /build/client
+
+# ── Stage 2: the runtime image ─────────────────────────────────────────────────────────
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -6,7 +20,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Enable Networking on port 8001 (apache)
 EXPOSE 8001
 
-# Install system dependencies
+# Install system dependencies. No Node.js: the client bundles come from the stage above.
 RUN apt-get update && apt-get install -y \
     locales \
     git \
@@ -14,11 +28,6 @@ RUN apt-get update && apt-get install -y \
     python3 python3-pip python3-venv python3-dev \
     libsm6 libxrender1 libfontconfig1 libgl1 \
     apache2 libapache2-mod-wsgi-py3 \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Node.js 22 LTS
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv
@@ -32,6 +41,8 @@ ENV LANG=en_US.UTF-8
 # heavy paths like storage/, node_modules/ and .git/ are excluded via .dockerignore)
 WORKDIR /opt/ommr4all
 COPY . /opt/ommr4all/ommr4all-deploy-src
+# the bundles from the client stage, where run_deploy.py --skip-client-build expects them
+COPY --from=client /build/client/dist /opt/ommr4all/ommr4all-deploy-src/modules/ommr4all-client/dist
 
 # Setup Apache (proxy modules forward /ws to the daphne ASGI service).
 # The two sed calls point Apache's vhost and global logs at stdout/stderr so that
@@ -83,11 +94,13 @@ RUN mkdir -p /opt/ommr4all/cache/huggingface /opt/ommr4all/cache/torch \
 #           a 580+ driver, which is why the other two modes exist
 #   cuda    newest cu126 build, for hosts whose driver predates CUDA 13
 #   legacy  Pascal-compatible torch (sm_61, e.g. GTX 10xx)
+# --skip-client-build: the bundles were copied in from the client stage above, so no Node.js
+# is needed here. deploy.py still copies them into the server's static directory.
 ARG GPU_MODE=
 RUN cd /opt/ommr4all/ommr4all-deploy-src \
     && if [ "$GPU_MODE" = "legacy" ]; then EXTRA=--gpu-legacy; \
        elif [ "$GPU_MODE" = "cuda" ]; then EXTRA=--gpu; fi \
-    && python3 ommr4all-deploy/deploy.py --dbdir /opt/ommr4all/storage $EXTRA
+    && python3 ommr4all-deploy/deploy.py --dbdir /opt/ommr4all/storage --skip-client-build $EXTRA
 
 # Entrypoint backs up + migrates the DB and creates the superuser (from
 # DJANGO_SUPERUSER_* env vars) before handing over to Apache

@@ -146,8 +146,12 @@ Run `docker image prune -f` to clean up unused older images.
 
 ## Deployment without Docker
 
-Follow the steps in the `Dockerfile` (Apache2 + mod_wsgi, venv at
-`/opt/ommr4all/ommr4all-deploy-venv`, `python3 ommr4all-deploy/deploy.py`).
+Follow the steps in the `Dockerfile` — the runtime stage, that is; its first
+stage only builds the Angular client so that Node.js stays out of the image
+(Apache2 + mod_wsgi, venv at `/opt/ommr4all/ommr4all-deploy-venv`,
+`python3 ommr4all-deploy/deploy.py`). On bare metal `deploy.py` builds the client
+itself and therefore needs Node.js ≥20; `--skip-client-build` uses the bundles
+already in `modules/ommr4all-client/dist` instead.
 For automatic deployment a `gitlab-runner` can be registered with either tag:
 * `deployment-production`: redeploy when a new version tag is added
 * `deployment-master`: redeploy when `master` is updated
