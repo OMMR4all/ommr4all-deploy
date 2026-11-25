@@ -89,6 +89,9 @@ services:
       OMMR4ALL_DATASET_MEMORY_BUDGET_MB: ${OMMR4ALL_DATASET_MEMORY_BUDGET_MB:-}
       OMMR4ALL_DATASET_CACHE_DIR: ${OMMR4ALL_DATASET_CACHE_DIR:-}
       OMMR4ALL_LLM_MAX_PIXELS: ${OMMR4ALL_LLM_MAX_PIXELS:-}
+      # how the local vision model is loaded; empty = let transformers decide
+      OMMR4ALL_LLM_LOCAL_DTYPE: ${OMMR4ALL_LLM_LOCAL_DTYPE:-}
+      OMMR4ALL_LLM_LOCAL_DEVICE_MAP: ${OMMR4ALL_LLM_LOCAL_DEVICE_MAP:-}
       # optional LLM providers for the text_llm transcription step;
       # leave empty to offer only the local Chandra model in the client
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
