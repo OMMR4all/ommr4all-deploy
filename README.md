@@ -61,6 +61,7 @@ re-run `./start.sh` to apply. The most relevant ones:
 | `DB_DIR` | *(= `STORAGE`)* | Host directory for the SQLite database — set it only if you want the database somewhere other than the storage directory |
 | `DB_NAME` | `db.sqlite3` | Filename of the database in that directory |
 | `DEFAULT_MODELS_DIR` | `ommr4all-default-models` | Volume (or host path) holding the default models per notation style — see below |
+| `MODEL_CACHE_DIR` | `ommr4all-model-cache` | Volume (or host path) caching the pretrained weights downloaded on first use |
 | `DJANGO_SUPERUSER_USERNAME` / `_EMAIL` / `_PASSWORD` | *(empty)* | Auto-create the first admin user on first start |
 | `DJANGO_SECRET_KEY` | *(the key baked into the image)* | Set it to keep sessions and login tokens valid across image rebuilds (see below) |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY`, … | *(empty)* | Optional LLM providers for the `text_llm` step |
@@ -92,6 +93,15 @@ docker compose exec web /opt/ommr4all/ommr4all-deploy-venv/bin/python \
 
 The rest of `internal_storage` (dictionaries, hyphenation, virtual keyboards, the
 monodi renderer) is only ever read and stays inside the image.
+
+Some **pretrained weights** are not shipped but downloaded on first use: Swin for
+end-to-end transcription, Chandra for the local LLM transcription (several GB),
+DINO for the discovery, torchvision's ConvNeXt and Mask R-CNN, and the YOLO base
+checkpoints. They are cached on the `MODEL_CACHE_DIR` volume (`HF_HOME`,
+`TORCH_HOME` and `YOLO_CONFIG_DIR` point there), so a rebuild does not download
+them again. The container needs access to `huggingface.co` and
+`download.pytorch.org` the first time each is used; deleting the volume only
+costs another download.
 
 The Django **secret key** is generated during the image build and written into
 `settings.py`. It also signs the login tokens, so every rebuild logs all users

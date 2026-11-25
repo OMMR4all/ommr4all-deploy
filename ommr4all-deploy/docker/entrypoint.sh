@@ -68,6 +68,21 @@ if ! "$PYTHON" "$MANAGE" migrate --noinput; then
     exit 1
 fi
 
+# Download caches for the pretrained weights (set in the Dockerfile, usually on a volume).
+# A freshly created volume can belong to root, while the task workers that download run as
+# www-data; ultralytics also needs the directory to exist before it trusts YOLO_CONFIG_DIR
+# and otherwise falls back to /tmp.
+for cache_dir in "${HF_HOME:-}" "${TORCH_HOME:-}" "${YOLO_CONFIG_DIR:-}"; do
+    [[ -n "$cache_dir" ]] || continue
+    mkdir -p "$cache_dir"
+    # only when it is not already www-data's: a populated cache holds thousands of files
+    # (Chandra alone is several GB) and a recursive chown of it on every start is wasteful
+    if [[ "$(stat -c %U "$cache_dir" 2>/dev/null)" != "www-data" ]]; then
+        chown -R www-data:www-data "$cache_dir" \
+            || echo "!! Could not hand $cache_dir to www-data; weights may be re-downloaded" >&2
+    fi
+done
+
 # Default models per notation style. Unset, they are used where they ship (inside the image)
 # and anything the admin sets there is lost on the next start. With OMMR4ALL_DEFAULT_MODELS_ROOT
 # pointing at a volume, the shipped models are copied there once -- only the ones missing, so a

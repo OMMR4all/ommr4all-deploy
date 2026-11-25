@@ -94,7 +94,10 @@ DB_DIR=$(env_get DB_DIR);     DB_DIR=${DB_DIR:-$STORAGE}
 # Default models per notation style: a docker volume by name, or a host path
 DEFAULT_MODELS_DIR=$(env_get DEFAULT_MODELS_DIR)
 DEFAULT_MODELS_DIR=${DEFAULT_MODELS_DIR:-ommr4all-default-models}
-export PORT STORAGE DB_DIR DB_NAME DEFAULT_MODELS_DIR
+# Download cache for pretrained weights: likewise a volume name or a host path
+MODEL_CACHE_DIR=$(env_get MODEL_CACHE_DIR)
+MODEL_CACHE_DIR=${MODEL_CACHE_DIR:-ommr4all-model-cache}
+export PORT STORAGE DB_DIR DB_NAME DEFAULT_MODELS_DIR MODEL_CACHE_DIR
 
 if [[ "$STOP" == 1 ]]; then
     echo "==> Stopping OMMR4all..."
@@ -105,10 +108,12 @@ fi
 # Create the host directories up front. Without this Docker would create them as
 # root-owned, and a typo'd path would silently become a new empty data directory.
 mkdir -p "$STORAGE" "$DB_DIR"
-# only when it is a host path; a plain name is a docker-managed volume
-case "$DEFAULT_MODELS_DIR" in
-    /*|./*|../*) mkdir -p "$DEFAULT_MODELS_DIR" ;;
-esac
+# only when they are host paths; a plain name is a docker-managed volume
+for dir in "$DEFAULT_MODELS_DIR" "$MODEL_CACHE_DIR"; do
+    case "$dir" in
+        /*|./*|../*) mkdir -p "$dir" ;;
+    esac
+done
 
 if [[ "$GPU" == 1 ]]; then
     # docker-compose.gpu.yml adds the NVIDIA device reservation to the web service

@@ -54,6 +54,21 @@ RUN cp /opt/ommr4all/ommr4all-deploy-src/ommr4all-deploy/deploy/apache2.conf \
 # then still persists the database.
 ENV OMMR4ALL_STORAGE_ROOT=/opt/ommr4all/storage
 
+# Caches for the pretrained weights that are downloaded on first use: the Hugging Face hub
+# (Swin for end2end, Chandra for the local LLM transcription, DINO for the discovery) honours
+# HF_HOME, torchvision (ConvNeXt, Mask R-CNN) honours TORCH_HOME, and ultralytics puts its
+# settings and the YOLO base checkpoints under YOLO_CONFIG_DIR. Without this they land in the
+# home directory of the serving user, i.e. inside the container, and are downloaded again
+# after every restart — Chandra alone is several GB. docker-compose.yml mounts a volume here.
+# Created as www-data because the task workers run as that user (Apache drops root); a fresh
+# named volume inherits that ownership from the image.
+ENV HF_HOME=/opt/ommr4all/cache/huggingface \
+    TORCH_HOME=/opt/ommr4all/cache/torch \
+    YOLO_CONFIG_DIR=/opt/ommr4all/cache/ultralytics
+RUN mkdir -p /opt/ommr4all/cache/huggingface /opt/ommr4all/cache/torch \
+             /opt/ommr4all/cache/ultralytics \
+    && chown -R www-data:www-data /opt/ommr4all/cache
+
 # Run deploy script.
 # --dbdir only sets the *baked-in default* db path; a runtime OMMR4ALL_DB_PATH wins.
 # Which torch build to bake in (start.sh sets this; see the table in the README):

@@ -6,6 +6,7 @@
 #   STORAGE            ->  /opt/ommr4all/storage         book/page data
 #   DB_DIR             ->  /opt/ommr4all/db              SQLite database (defaults to STORAGE)
 #   DEFAULT_MODELS_DIR ->  /opt/ommr4all/default_models  default models per notation style
+#   MODEL_CACHE_DIR    ->  /opt/ommr4all/cache           downloaded pretrained weights
 
 # Shared by the web (WSGI) and ws (ASGI) services — both are the same Django app
 # and must agree on storage/database location and channel layer.
@@ -38,6 +39,10 @@ x-ommr4all-volumes: &ommr4all-volumes
   # writes there, so without this volume a configured default is gone after a rebuild.
   # A plain name is a docker volume; an absolute or ./ path is a host directory.
   - ${DEFAULT_MODELS_DIR:-ommr4all-default-models}:/opt/ommr4all/default_models
+  # Download cache for the pretrained weights (HF_HOME / TORCH_HOME / YOLO_CONFIG_DIR are
+  # set in the Dockerfile). Only the web service really downloads — the task workers live
+  # there — but both services share this list.
+  - ${MODEL_CACHE_DIR:-ommr4all-model-cache}:/opt/ommr4all/cache
 
 services:
   web:
@@ -139,3 +144,6 @@ volumes:
   # Default models per notation style, seeded from the image on first start (see
   # x-ommr4all-volumes). Only used when DEFAULT_MODELS_DIR is left at its default.
   ommr4all-default-models:
+  # Pretrained weights downloaded on first use. Pure cache: deleting it costs a
+  # re-download. Only used when MODEL_CACHE_DIR is left at its default.
+  ommr4all-model-cache:
