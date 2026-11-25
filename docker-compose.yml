@@ -71,6 +71,9 @@ services:
       DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
       # set to 0 to skip the recursive storage permission fix on start
       FIX_STORAGE_PERMISSIONS: ${FIX_STORAGE_PERMISSIONS:-1}
+      # where Apache proxies /ws to; the image defaults to the "ws" service below, so this
+      # only matters when daphne runs somewhere else (see .env.example)
+      OMMR4ALL_WS_URL: ${OMMR4ALL_WS_URL:-ws://ws:8002/ws}
       # which GPUs the task scheduler may use; empty = detect (see .env.example)
       OMMR4ALL_GPUS: ${OMMR4ALL_GPUS:-}
       # task scheduler tuning; all empty = the defaults in settings.py. Only the web

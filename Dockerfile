@@ -37,12 +37,19 @@ COPY . /opt/ommr4all/ommr4all-deploy-src
 # The two sed calls point Apache's vhost and global logs at stdout/stderr so that
 # `docker compose logs web` shows Django tracebacks instead of them disappearing
 # into a file inside the container. apache2.conf keeps its file targets for bare metal.
+#
+# The vhost proxies /ws to ${OMMR4ALL_WS_URL}, which Apache takes from its process
+# environment: envvars gets the default, and `:=` keeps a value that comes from the container
+# environment instead (docker-compose.yml passes it through), so the service name is no longer
+# baked into the image. apachectl sources envvars, hence configtest below already sees it.
 RUN cp /opt/ommr4all/ommr4all-deploy-src/ommr4all-deploy/deploy/apache2.conf \
     /etc/apache2/sites-available/ommr4all.conf \
     && sed -i -e 's#ErrorLog .*#ErrorLog /dev/stderr#' \
               -e 's#CustomLog .*#CustomLog /dev/stdout combined#' \
         /etc/apache2/sites-available/ommr4all.conf \
     && sed -i 's#^ErrorLog .*#ErrorLog /dev/stderr#' /etc/apache2/apache2.conf \
+    && printf '%s\n' ': "${OMMR4ALL_WS_URL:=ws://ws:8002/ws}"' 'export OMMR4ALL_WS_URL' \
+        >> /etc/apache2/envvars \
     && a2enmod proxy proxy_http proxy_wstunnel \
     && a2ensite ommr4all.conf \
     && apachectl configtest

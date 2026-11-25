@@ -120,6 +120,8 @@ set in `.env` — creates the initial superuser automatically.
 
 Three services are started: `web` (Apache + mod_wsgi), `ws` (daphne, serves
 `/ws` websockets proxied through Apache) and `redis` (shared channel layer).
+Apache's proxy target for `/ws` is `OMMR4ALL_WS_URL`, which defaults to the `ws`
+service; set it only if daphne runs somewhere else.
 
 To create a superuser manually instead:
 ```shell
@@ -327,13 +329,20 @@ mod_wsgi (the in-memory channel layer can't cross worker processes). To enable t
    ```
 
 3. Proxy `/ws` from Apache to daphne (needs `a2enmod proxy proxy_wstunnel`). The
-   compose config in `ommr4all-deploy/deploy/apache2.conf` targets the Docker
-   service host `ws`; on bare metal use `127.0.0.1` instead:
+   vhost in `ommr4all-deploy/deploy/apache2.conf` proxies to `${OMMR4ALL_WS_URL}`,
+   an environment variable of the httpd process — so it goes into
+   `/etc/apache2/envvars` as well, with the local daphne as the target:
 
-   ```apache
-   ProxyPass /ws ws://127.0.0.1:8002/ws
-   ProxyPassReverse /ws ws://127.0.0.1:8002/ws
+   ```shell
+   printf '%s\n' ': "${OMMR4ALL_WS_URL:=ws://127.0.0.1:8002/ws}"' 'export OMMR4ALL_WS_URL' \
+     | sudo tee -a /etc/apache2/envvars
+   sudo systemctl restart apache2
    ```
+
+   Apache resolves the variable while reading the config, so it must be defined
+   before it starts — an undefined one makes the two `ProxyPass` directives
+   invalid and Apache refuses to start. (The image sets the default
+   `ws://ws:8002/ws`, its compose service name, in the same file.)
 
 Defer this unless live updates are needed now; the rest of the app works without it.
 
