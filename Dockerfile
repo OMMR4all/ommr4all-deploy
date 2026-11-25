@@ -65,6 +65,27 @@ RUN cp /opt/ommr4all/ommr4all-deploy-src/ommr4all-deploy/deploy/apache2.conf \
     && a2ensite ommr4all.conf \
     && apachectl configtest
 
+# Prepare running the container as an unprivileged user (Kubernetes `runAsUser: 33` plus an
+# `fsGroup` for the volumes, which many clusters require via Pod Security "restricted"). The
+# default stays root, which is what the permission fixes in the entrypoint need.
+# Apache writes its pid file, its mutexes and the mod_wsgi socket into APACHE_RUN_DIR, so that
+# has to belong to the user it runs as. Where the runtime mounts a fresh tmpfs over /run
+# (rootless podman does) the directory from this build is gone again; OMMR4ALL_APACHE_RUN_DIR
+# then moves all three somewhere writable, e.g. /tmp/apache2 or a mounted emptyDir.
+# /var/log/apache2 is in the list because Debian's conf-enabled/other-vhosts-access-log.conf
+# writes there even though our own vhost logs to stdout/stderr; a log it cannot open keeps
+# Apache from starting at all.
+RUN mkdir -p /var/run/apache2 /var/lock/apache2 \
+    && chown www-data:www-data /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+    && printf '%s\n' \
+        'if [ -n "${OMMR4ALL_APACHE_RUN_DIR:-}" ]; then' \
+        '    mkdir -p "$OMMR4ALL_APACHE_RUN_DIR"' \
+        '    export APACHE_RUN_DIR="$OMMR4ALL_APACHE_RUN_DIR"' \
+        '    export APACHE_LOCK_DIR="$OMMR4ALL_APACHE_RUN_DIR"' \
+        '    export APACHE_PID_FILE="$OMMR4ALL_APACHE_RUN_DIR/apache2.pid"' \
+        'fi' \
+        >> /etc/apache2/envvars
+
 # Storage/database location inside the container. Both are read by settings.py
 # and the entrypoint, and are overridden at runtime from the .env file (see
 # docker-compose.yml). OMMR4ALL_DB_PATH is intentionally left unset here so that

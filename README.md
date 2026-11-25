@@ -118,6 +118,14 @@ branches you have checked out). On container start the entrypoint backs up the
 SQLite database, applies migrations, and — if `DJANGO_SUPERUSER_USERNAME` is
 set in `.env` — creates the initial superuser automatically.
 
+The container runs as **root** and Apache drops to `www-data` for its workers;
+the entrypoint uses that to make the mounted storage and database writable for
+them. It can also run as an unprivileged user (`docker run --user 33:33`,
+Kubernetes `runAsUser: 33` with an `fsGroup`): the ownership fixes are skipped
+with a note in the log, so storage, database, default models and the weight
+cache have to be writable for that user beforehand — `chown -R 33:33` on the
+host directories, or an `fsGroup` that owns the volumes.
+
 Three services are started: `web` (Apache + mod_wsgi), `ws` (daphne, serves
 `/ws` websockets proxied through Apache) and `redis` (shared channel layer).
 Apache's proxy target for `/ws` is `OMMR4ALL_WS_URL`, which defaults to the `ws`
