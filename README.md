@@ -61,6 +61,7 @@ re-run `./start.sh` to apply. The most relevant ones:
 | `DB_DIR` | *(= `STORAGE`)* | Host directory for the SQLite database — set it only if you want the database somewhere other than the storage directory |
 | `DB_NAME` | `db.sqlite3` | Filename of the database in that directory |
 | `DJANGO_SUPERUSER_USERNAME` / `_EMAIL` / `_PASSWORD` | *(empty)* | Auto-create the first admin user on first start |
+| `DJANGO_SECRET_KEY` | *(the key baked into the image)* | Set it to keep sessions and login tokens valid across image rebuilds (see below) |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY`, … | *(empty)* | Optional LLM providers for the `text_llm` step |
 | `OMMR4ALL_DATASET_MEMORY_BUDGET_MB` | *(40 % of the free RAM)* | How much of a training dataset to keep in memory before writing it to disk |
 | `OMMR4ALL_DATASET_CACHE_DIR` | *(container temp dir)* | Where those samples are written; mount a volume here for datasets larger than the writable layer |
@@ -73,6 +74,12 @@ by batch, so a dataset larger than the RAM no longer ends the run with a
 Both directories are bind-mounted into the container, so data and database
 survive rebuilds. By default the database is `<STORAGE>/db.sqlite3`, i.e. data
 and database stay together and can be moved as one directory.
+
+The Django **secret key** is generated during the image build and written into
+`settings.py`. It also signs the login tokens, so every rebuild logs all users
+out, and anyone who can pull the image can read it. Set `DJANGO_SECRET_KEY` in
+`.env` to keep one stable key outside the image — it takes precedence over the
+baked-in one and is shared by `web` and `ws`, which must agree on it.
 
 Optionally select submodule branches in `.env` and check them out with
 `./setup_branches.sh` before starting.
@@ -175,6 +182,23 @@ owned by that user again. Re-running the deploy fixes them, or do it directly:
 ```shell
 sudo chown -R www-data: /opt/ommr4all/storage
 ```
+
+### Django secret key
+
+`deploy.py` generates the key once into `/opt/ommr4all/.secret_key` and writes it into
+`settings.py`, so repeated deploys on the same machine keep it. To manage it outside the
+checkout instead — a shared key for several hosts, or one that survives a reinstall — set
+`DJANGO_SECRET_KEY`, which takes precedence over the baked-in value:
+
+```shell
+echo 'export DJANGO_SECRET_KEY=…' | sudo tee -a /etc/apache2/envvars
+sudo systemctl restart apache2
+```
+
+Same rule as `REDIS_URL` below: the *process* environment, i.e. `/etc/apache2/envvars` and
+a **restart**, not `SetEnv`. If daphne serves the websockets it needs the same value, so
+put it in the systemd unit of that service as well — the key signs the login tokens both
+processes verify.
 
 ### Large training datasets
 

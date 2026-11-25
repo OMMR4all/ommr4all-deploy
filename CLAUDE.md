@@ -114,7 +114,7 @@ Three environments map to three deployment paths:
                           # --gpu-cuda / --gpu-legacy pick another torch build (see the table below)
 
 # Configuration lives in .env: PORT, STORAGE, DB_DIR, DB_NAME, DJANGO_SUPERUSER_*, LLM keys,
-# OMMR4ALL_TRUST_PROXY_HEADERS / OMMR4ALL_CSRF_TRUSTED_ORIGINS (see below),
+# DJANGO_SECRET_KEY (see below), OMMR4ALL_TRUST_PROXY_HEADERS / OMMR4ALL_CSRF_TRUSTED_ORIGINS,
 # OMMR4ALL_DATASET_MEMORY_BUDGET_MB / OMMR4ALL_DATASET_CACHE_DIR (see Key Architecture Notes)
 
 # Create superuser manually (automatic on first start when DJANGO_SUPERUSER_* is set in .env)
@@ -130,7 +130,8 @@ Storage and database locations are resolved from two env vars read by `settings.
 
 ## Key Architecture Notes
 
-- **Django settings** are dynamically rewritten during deployment (`run_deploy.py` patches `ALLOWED_HOSTS`, `DEBUG`, `SECRET_KEY`, and the database path via sed).
+- **Django settings** are dynamically rewritten during deployment (`run_deploy.py` patches `ALLOWED_HOSTS`, `DEBUG`, `_SECRET_KEY_FALLBACK`, and the database path by string replacement, then asserts every marker — a formatting change upstream fails the deploy instead of shipping dev settings).
+- **`SECRET_KEY`**: `settings.py` reads `DJANGO_SECRET_KEY` from the environment and falls back to `_SECRET_KEY_FALLBACK`, the literal `run_deploy.py` fills with a key generated once into `/opt/ommr4all/.secret_key`. In an image that literal is new with every build, which invalidates all sessions *and* JWTs (`SIMPLE_JWT["SIGNING_KEY"]`), hence the env var — set it for `web` and `ws` alike (the compose `x-ommr4all-env` anchor). Bare metal: `/etc/apache2/envvars` + restart, like `REDIS_URL`.
 - **Static files** are collected by `manage.py collectstatic` during deploy and served by Apache under an alias; in dev they are served by Django or the Angular dev server.
 - **WebSocket support** is provided by Django Channels; routing is in `modules/ommr4all-server/ommr4all/routing.py`. In the Docker setup a separate `ws` service runs daphne (ASGI) with a Redis channel layer and Apache proxies `/ws` to it via `mod_proxy_wstunnel`; the dev server uses the in-memory channel layer.
 - **Package manager**: The workspace uses `uv` (see `pyproject.toml` and `uv.lock`). The deploy scripts create uv-based virtualenvs targeting Python 3.12 (`deploy.py` at `/opt/ommr4all/ommr4all-deploy-venv`) and populate them with `uv sync --locked` via `UV_PROJECT_ENVIRONMENT`, which also installs the three workspace members as editable. `--locked` fails on a stale lock, so run `uv lock` and commit after touching any `pyproject.toml`. The torch build is selected by a uv extra, and all three variants are locked in `uv.lock`:

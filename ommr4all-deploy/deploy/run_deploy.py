@@ -260,7 +260,9 @@ def main():
         logger.debug("Reusing existing Django secret key at %s", secret_key)
 
     with open(secret_key, 'r') as f:
-        random_secret_key = f.read()
+        # strip(): a hand-written key file usually ends with a newline, which would land
+        # inside the quoted literal below and the marker check would still pass
+        random_secret_key = f.read().strip()
 
     with open('ommr4all/settings.py', 'r') as f:
         settings = f.read()
@@ -271,7 +273,11 @@ def main():
     # this only rewrites the *default*, so a runtime OMMR4ALL_DB_PATH (Docker) still wins.
     settings = settings.replace("os.path.join(BASE_DIR, 'db.sqlite3')", "'{}'".format(db_file))
     settings = settings.replace("BASE_DIR, 'storage'", "'{}'".format(storage_dir))
-    settings = re.sub(r"SECRET_KEY = .*", "SECRET_KEY = '{}'".format(random_secret_key), settings)
+    # Only the *fallback* literal, not the SECRET_KEY line itself: settings.py reads
+    # DJANGO_SECRET_KEY first and falls back to this literal, so a container deployment can
+    # keep one stable key across image builds while bare metal keeps the generated one.
+    settings = re.sub(r"_SECRET_KEY_FALLBACK = .*",
+                      "_SECRET_KEY_FALLBACK = '{}'".format(random_secret_key), settings)
 
     # The string replacements above silently no-op if the upstream settings.py
     # formatting changes — fail the deploy instead of shipping dev settings.
@@ -279,7 +285,7 @@ def main():
                    'DEBUG = False',
                    db_file,
                    "'{}'".format(storage_dir),
-                   "SECRET_KEY = '{}'".format(random_secret_key)]:
+                   "_SECRET_KEY_FALLBACK = '{}'".format(random_secret_key)]:
         if marker not in settings:
             raise RuntimeError('Patching settings.py failed: {!r} not found after rewrite. '
                                'Check the replace patterns against the current settings.py.'.format(marker))
