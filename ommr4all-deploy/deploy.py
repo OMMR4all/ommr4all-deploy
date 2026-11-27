@@ -18,7 +18,22 @@ this_dir = os.path.dirname(os.path.realpath(__file__))
 venv = '/opt/ommr4all/ommr4all-deploy-venv'
 python = os.path.join(venv, 'bin', 'python')
 
-MIN_NODE_MAJOR = 20  # Angular 21 requires Node.js >= 20
+# What @angular/cli declares in its engines field ("^22.22.3 || ^24.15.0 || >=26.0.0"); it
+# refuses to build on anything else, with the hint that nothing else prints. Keep this in
+# sync with modules/ommr4all-client/package.json when the CLI is bumped -- a major alone is
+# not enough, the CLI rejects e.g. 22.22.2 as well.
+NODE_REQUIREMENT = 'Node.js 22.22.3+, 24.15+ or 26+'
+
+
+def node_version_ok(version):
+    """Whether this (major, minor, patch) satisfies the Angular CLI's engine requirement."""
+    major, minor, patch = version
+    if major == 22:
+        return (minor, patch) >= (22, 3)
+    if major == 24:
+        return minor >= 15
+    # 23 and 25 are the non-LTS lines, which the CLI does not accept at all
+    return major >= 26
 
 
 def preflight(check_node):
@@ -33,17 +48,18 @@ def preflight(check_node):
                  "require it to build the Python 3.12 virtualenv.")
     if check_node:
         if shutil.which('node') is None:
-            sys.exit("Pre-flight check failed: 'node' is not on PATH. The Angular 21 client "
-                     "build requires Node.js >= {}.".format(MIN_NODE_MAJOR))
-        version = check_output(['node', '--version']).decode().strip()  # e.g. 'v22.22.2'
+            sys.exit("Pre-flight check failed: 'node' is not on PATH. The Angular client "
+                     "build requires {}.".format(NODE_REQUIREMENT))
+        version = check_output(['node', '--version']).decode().strip()  # e.g. 'v24.16.0'
         try:
-            major = int(version.lstrip('v').split('.')[0])
+            parsed = tuple(int(part) for part in version.lstrip('v').split('.')[:3])
         except (ValueError, IndexError):
             sys.exit("Pre-flight check failed: could not parse Node.js version from "
                      "{!r}.".format(version))
-        if major < MIN_NODE_MAJOR:
-            sys.exit("Pre-flight check failed: Node.js >= {} required for the Angular 21 "
-                     "client build; runner has {}.".format(MIN_NODE_MAJOR, version))
+        if len(parsed) < 3 or not node_version_ok(parsed):
+            sys.exit("Pre-flight check failed: the Angular client build requires {}; runner "
+                     "has {}. (The CLI aborts on anything else, including 22.22.2.)".format(
+                         NODE_REQUIREMENT, version))
 
 
 def main():
