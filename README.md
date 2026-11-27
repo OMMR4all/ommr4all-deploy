@@ -158,14 +158,16 @@ Follow the steps in the `Dockerfile` — the runtime stage, that is; its first
 stage only builds the Angular client so that Node.js stays out of the image
 (Apache2 + mod_wsgi, venv at `/opt/ommr4all/ommr4all-deploy-venv`,
 `python3 ommr4all-deploy/deploy.py`). On bare metal `deploy.py` builds the client
-itself and therefore needs Node.js ≥20; `--skip-client-build` uses the bundles
+itself and therefore needs Node.js 22.22.3+, 24.15+ or 26+ (what the Angular
+CLI accepts); `--skip-client-build` uses the bundles
 already in `modules/ommr4all-client/dist` instead.
 For automatic deployment a `gitlab-runner` can be registered with either tag:
 * `deployment-production`: redeploy when a new version tag is added
 * `deployment-master`: redeploy when `master` is updated
 
-The runner needs `uv` and Node.js ≥20 on `PATH` (the deploy/test scripts check
-for these and abort early if missing). `uv` auto-fetches CPython 3.12 for the venv.
+The runner needs `uv` and a Node.js the Angular CLI accepts (22.22.3+, 24.15+
+or 26+) on `PATH` — the deploy script checks both and aborts early with that
+message instead of failing later inside `ng build`. `uv` auto-fetches CPython 3.12 for the venv.
 
 ### One-time server setup
 
@@ -361,7 +363,7 @@ Defer this unless live updates are needed now; the rest of the app works without
 ## Development setup
 
 See `CLAUDE.md` for the full, up-to-date instructions. Short version
-(requires Python ≥3.12, Node.js ≥20, `uv`):
+(requires Python ≥3.12, Node.js 22.22.3+/24.15+/26+, `uv`):
 
 ```shell
 # Backend

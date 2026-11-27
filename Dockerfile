@@ -3,9 +3,11 @@
 # ~1 GB of node_modules never end up in what gets pushed and pulled. The build itself is the
 # same script the bare-metal deploy runs (ommr4all-deploy/deploy/build_client.sh).
 #
-# Not the -slim variant: that has neither git nor a compiler, which some npm postinstall
-# scripts want. This stage is discarded, so only the build host pays for its size.
-FROM node:22-bookworm AS client
+# Node 24, not 22: @angular/cli 22.2.6 declares "^22.22.3 || ^24.15.0 || >=26.0.0" and
+# aborts on anything else, so the 22 line only works from 22.22.3 on. Not the -slim variant:
+# that has neither git nor a compiler, which some npm postinstall scripts want. This stage is
+# discarded, so only the build host pays for its size.
+FROM node:24-bookworm AS client
 
 WORKDIR /build
 COPY modules/ommr4all-client /build/client
@@ -21,12 +23,19 @@ ENV DEBIAN_FRONTEND=noninteractive
 EXPOSE 8001
 
 # Install system dependencies. No Node.js: the client bundles come from the stage above.
+#
+# openjdk-17-jre-headless is for the notation preview: internal_storage ships the monodi SVG
+# renderer as a JVM tool (jars plus the bin/one-shot launcher), which the page and document
+# SVG endpoints shell out to. Without a JVM the launcher only prints "No java installations
+# was detected" and both previews fail. 17 rather than the newer default, because the tool is
+# a Scala 2.13 build from 2020 and that is the JDK generation it was made for.
 RUN apt-get update && apt-get install -y \
     locales \
     git \
     wget curl gnupg \
     python3 python3-pip python3-venv python3-dev \
     libsm6 libxrender1 libfontconfig1 libgl1 \
+    openjdk-17-jre-headless \
     apache2 libapache2-mod-wsgi-py3 \
     && rm -rf /var/lib/apt/lists/*
 
