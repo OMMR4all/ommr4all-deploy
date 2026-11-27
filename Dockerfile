@@ -113,9 +113,13 @@ ENV OMMR4ALL_STORAGE_ROOT=/opt/ommr4all/storage
 ENV HF_HOME=/opt/ommr4all/cache/huggingface \
     TORCH_HOME=/opt/ommr4all/cache/torch \
     YOLO_CONFIG_DIR=/opt/ommr4all/cache/ultralytics
+# /opt/ommr4all/default_models is the mount point of the default-model volume. It is created
+# here for the same reason: a mount point that does not exist in the image is created by the
+# runtime as root, and a fresh named volume would then be root-owned - which an unprivileged
+# container (user 33) could not seed into, since it may not chown it either.
 RUN mkdir -p /opt/ommr4all/cache/huggingface /opt/ommr4all/cache/torch \
-             /opt/ommr4all/cache/ultralytics \
-    && chown -R www-data:www-data /opt/ommr4all/cache
+             /opt/ommr4all/cache/ultralytics /opt/ommr4all/default_models \
+    && chown -R www-data:www-data /opt/ommr4all/cache /opt/ommr4all/default_models
 
 # Run deploy script.
 # --dbdir only sets the *baked-in default* db path; a runtime OMMR4ALL_DB_PATH wins.

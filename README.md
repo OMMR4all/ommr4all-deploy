@@ -120,11 +120,23 @@ set in `.env` — creates the initial superuser automatically.
 
 The container runs as **root** and Apache drops to `www-data` for its workers;
 the entrypoint uses that to make the mounted storage and database writable for
-them. It can also run as an unprivileged user (`docker run --user 33:33`,
-Kubernetes `runAsUser: 33` with an `fsGroup`): the ownership fixes are skipped
-with a note in the log, so storage, database, default models and the weight
-cache have to be writable for that user beforehand — `chown -R 33:33` on the
-host directories, or an `fsGroup` that owns the volumes.
+them. It can also run as the unprivileged user 33, which is what a Kubernetes
+namespace with Pod Security "restricted" requires. The ownership fixes are then
+skipped with a note in the log, so whatever is mounted has to be writable for
+that user beforehand. `docker-compose.nonroot.yml` sets this up for a local
+test:
+
+```shell
+mkdir -p ./storage-nonroot && sudo chown -R 33:33 ./storage-nonroot
+STORAGE=./storage-nonroot DB_DIR=./storage-nonroot \
+  docker compose -f docker-compose.yml -f docker-compose.nonroot.yml up --build
+```
+
+A separate storage directory because the usual `./storage` belongs to root —
+that is why root stays the default for the normal setup. The two named volumes
+need no preparation: the image creates their mount points owned by `www-data`,
+and docker copies that ownership into a fresh volume. In Kubernetes an
+`fsGroup` does the same for the PVCs.
 
 Three services are started: `web` (Apache + mod_wsgi), `ws` (daphne, serves
 `/ws` websockets proxied through Apache) and `redis` (shared channel layer).
