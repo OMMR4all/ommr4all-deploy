@@ -93,7 +93,7 @@ fi
 # A freshly created volume can belong to root, while the task workers that download run as
 # www-data; ultralytics also needs the directory to exist before it trusts YOLO_CONFIG_DIR
 # and otherwise falls back to /tmp.
-for cache_dir in "${HF_HOME:-}" "${TORCH_HOME:-}" "${YOLO_CONFIG_DIR:-}"; do
+for cache_dir in "${HF_HOME:-}" "${TORCH_HOME:-}" "${YOLO_CONFIG_DIR:-}" "${MPLCONFIGDIR:-}"; do
     [[ -n "$cache_dir" ]] || continue
     mkdir -p "$cache_dir"
     # only when it is not already www-data's: a populated cache holds thousands of files

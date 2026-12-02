@@ -127,15 +127,20 @@ ENV OMMR4ALL_STORAGE_ROOT=/opt/ommr4all/storage
 # after every restart — Chandra alone is several GB. docker-compose.yml mounts a volume here.
 # Created as www-data because the task workers run as that user (Apache drops root); a fresh
 # named volume inherits that ownership from the image.
+# MPLCONFIGDIR belongs in the same place: matplotlib otherwise builds its font cache in the
+# home directory of the serving user (/var/www/.config/matplotlib), which uid 33 may not
+# write -- it then falls back to a fresh cache in /tmp on *every* start.
 ENV HF_HOME=/opt/ommr4all/cache/huggingface \
     TORCH_HOME=/opt/ommr4all/cache/torch \
-    YOLO_CONFIG_DIR=/opt/ommr4all/cache/ultralytics
+    YOLO_CONFIG_DIR=/opt/ommr4all/cache/ultralytics \
+    MPLCONFIGDIR=/opt/ommr4all/cache/matplotlib
 # /opt/ommr4all/default_models is the mount point of the default-model volume. It is created
 # here for the same reason: a mount point that does not exist in the image is created by the
 # runtime as root, and a fresh named volume would then be root-owned - which an unprivileged
 # container (user 33) could not seed into, since it may not chown it either.
 RUN mkdir -p /opt/ommr4all/cache/huggingface /opt/ommr4all/cache/torch \
-             /opt/ommr4all/cache/ultralytics /opt/ommr4all/default_models \
+             /opt/ommr4all/cache/ultralytics /opt/ommr4all/cache/matplotlib \
+             /opt/ommr4all/default_models \
     && chown -R www-data:www-data /opt/ommr4all/cache /opt/ommr4all/default_models
 
 # Run deploy script.
