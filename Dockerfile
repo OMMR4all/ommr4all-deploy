@@ -159,11 +159,17 @@ RUN mkdir -p /opt/ommr4all/cache/huggingface /opt/ommr4all/cache/torch \
 #   legacy  Pascal-compatible torch (sm_61, e.g. GTX 10xx)
 # --skip-client-build: the bundles were copied in from the client stage above, so no Node.js
 # is needed here. deploy.py still copies them into the server's static directory.
+# --skip-storage-backup: there is nothing to back up during a build -- the storage directory
+# is created empty here and replaced by a volume at runtime -- and a failed build is thrown
+# away anyway, so the rollback copy has no value. It also drops run_deploy's disk-space guard,
+# which demands a 1 GiB margin for that copy and failed the build on a nearly full build host
+# ("Not enough free disk space to safely back up storage before migrating").
 ARG GPU_MODE=
 RUN cd /opt/ommr4all/ommr4all-deploy-src \
     && if [ "$GPU_MODE" = "legacy" ]; then EXTRA=--gpu-legacy; \
        elif [ "$GPU_MODE" = "cuda" ]; then EXTRA=--gpu; fi \
-    && python3 ommr4all-deploy/deploy.py --dbdir /opt/ommr4all/storage --skip-client-build $EXTRA
+    && python3 ommr4all-deploy/deploy.py --dbdir /opt/ommr4all/storage \
+        --skip-client-build --skip-storage-backup $EXTRA
 
 # Entrypoint backs up + migrates the DB and creates the superuser (from
 # DJANGO_SUPERUSER_* env vars) before handing over to Apache
