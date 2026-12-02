@@ -62,16 +62,31 @@ COPY --from=client /build/client/dist /opt/ommr4all/ommr4all-deploy-src/modules/
 # environment: envvars gets the default, and `:=` keeps a value that comes from the container
 # environment instead (docker-compose.yml passes it through), so the service name is no longer
 # baked into the image. apachectl sources envvars, hence configtest below already sees it.
+#
+# Debian's own configuration has to go, or Apache does not start as uid 33:
+#   * ports.conf opens port 80, and a port below 1024 is forbidden for an unprivileged
+#     process without NET_BIND_SERVICE -> "(13)Permission denied: AH00072: make_sock: could
+#     not bind to address 0.0.0.0:80". Docker hides this (it sets
+#     ip_unprivileged_port_start=0), Kubernetes does not. The file is not needed at all: our
+#     vhost brings its own "Listen 8001".
+#   * 000-default.conf and conf-enabled/other-vhosts-access-log.conf keep logging into files
+#     under /var/log/apache2, even though the seds above moved *our* logs and the global
+#     ErrorLog to stdout/stderr. Worse, the configtest below runs as root and creates
+#     /var/log/apache2/error.log owned by root in the process, which as uid 33 then fails
+#     with "(13)Permission denied: AH00091: could not open error log file".
 RUN cp /opt/ommr4all/ommr4all-deploy-src/ommr4all-deploy/deploy/apache2.conf \
     /etc/apache2/sites-available/ommr4all.conf \
     && sed -i -e 's#ErrorLog .*#ErrorLog /dev/stderr#' \
               -e 's#CustomLog .*#CustomLog /dev/stdout combined#' \
         /etc/apache2/sites-available/ommr4all.conf \
     && sed -i 's#^ErrorLog .*#ErrorLog /dev/stderr#' /etc/apache2/apache2.conf \
+    && : > /etc/apache2/ports.conf \
     && printf '%s\n' ': "${OMMR4ALL_WS_URL:=ws://ws:8002/ws}"' 'export OMMR4ALL_WS_URL' \
         >> /etc/apache2/envvars \
     && a2enmod proxy proxy_http proxy_wstunnel \
     && a2ensite ommr4all.conf \
+    && a2dissite 000-default \
+    && a2disconf other-vhosts-access-log \
     && apachectl configtest
 
 # Prepare running the container as an unprivileged user (Kubernetes `runAsUser: 33` plus an
@@ -81,11 +96,13 @@ RUN cp /opt/ommr4all/ommr4all-deploy-src/ommr4all-deploy/deploy/apache2.conf \
 # has to belong to the user it runs as. Where the runtime mounts a fresh tmpfs over /run
 # (rootless podman does) the directory from this build is gone again; OMMR4ALL_APACHE_RUN_DIR
 # then moves all three somewhere writable, e.g. /tmp/apache2 or a mounted emptyDir.
-# /var/log/apache2 is in the list because Debian's conf-enabled/other-vhosts-access-log.conf
-# writes there even though our own vhost logs to stdout/stderr; a log it cannot open keeps
-# Apache from starting at all.
+# /var/log/apache2 is in the list although nothing should write there any more (the default
+# site and the other-vhosts access log are disabled above): recursively, because a root-owned
+# error.log left behind by an earlier configtest -- or by a cached layer from before that
+# change -- is enough to keep Apache from starting as uid 33.
 RUN mkdir -p /var/run/apache2 /var/lock/apache2 \
-    && chown www-data:www-data /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+    && chown www-data:www-data /var/run/apache2 /var/lock/apache2 \
+    && chown -R www-data:www-data /var/log/apache2 \
     && printf '%s\n' \
         'if [ -n "${OMMR4ALL_APACHE_RUN_DIR:-}" ]; then' \
         '    mkdir -p "$OMMR4ALL_APACHE_RUN_DIR"' \

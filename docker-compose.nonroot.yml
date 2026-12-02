@@ -20,8 +20,17 @@
 #     uid 33). Under rootless podman /run is a tmpfs and that directory is gone again — set
 #     OMMR4ALL_APACHE_RUN_DIR=/tmp/apache2 then.
 #   * the default models get seeded, /api/ping answers, and a page can be saved
+#
+# ip_unprivileged_port_start: Docker sets this to 0, which lets the container bind port 80
+# even as uid 33 — Kubernetes does not. That difference is what hid the error the cluster ran
+# into (Debian's ports.conf opened port 80 and Apache died with AH00072). With 1024 the local
+# test behaves like the cluster does.
 services:
   web:
     user: "33:33"
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "1024"
   ws:
     user: "33:33"
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "1024"
