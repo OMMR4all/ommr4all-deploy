@@ -63,6 +63,12 @@ COPY --from=client /build/client/dist /opt/ommr4all/ommr4all-deploy-src/modules/
 # environment instead (docker-compose.yml passes it through), so the service name is no longer
 # baked into the image. apachectl sources envvars, hence configtest below already sees it.
 #
+# ServerName goes into the global file rather than the shared deploy/apache2.conf, so that
+# bare-metal installations keep whatever name they are configured with. Without it every
+# start logs "AH00558: Could not reliably determine the server's fully qualified domain
+# name". The value is only Apache's own name (UseCanonicalName is Off, so redirects still
+# follow the Host header); which hostnames are accepted is Django's ALLOWED_HOSTS.
+#
 # Debian's own configuration has to go, or Apache does not start as uid 33:
 #   * ports.conf opens port 80, and a port below 1024 is forbidden for an unprivileged
 #     process without NET_BIND_SERVICE -> "(13)Permission denied: AH00072: make_sock: could
@@ -80,6 +86,7 @@ RUN cp /opt/ommr4all/ommr4all-deploy-src/ommr4all-deploy/deploy/apache2.conf \
               -e 's#CustomLog .*#CustomLog /dev/stdout combined#' \
         /etc/apache2/sites-available/ommr4all.conf \
     && sed -i 's#^ErrorLog .*#ErrorLog /dev/stderr#' /etc/apache2/apache2.conf \
+    && printf 'ServerName localhost\n' >> /etc/apache2/apache2.conf \
     && : > /etc/apache2/ports.conf \
     && printf '%s\n' ': "${OMMR4ALL_WS_URL:=ws://ws:8002/ws}"' 'export OMMR4ALL_WS_URL' \
         >> /etc/apache2/envvars \
